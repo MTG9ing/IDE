@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>MTG9 IDE</title>
+  <script src="https://cdn.jsdelivr.net/npm/ace-builds@1.32.3/src-min-noconflict/ace.js"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("service-worker.js");
+    }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Fira Code", monospace;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      background: #1e293b;
+      padding: 0.7rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button {
+      background: #2563eb;
+      border: none;
+      color: white;
+      font-size: 1rem;
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    #editor {
+      flex: 1;
+      width: 100%;
+    }
+    #output {
+      height: 30%;
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      overflow-y: auto;
+      padding: 0.5rem;
+      font-size: 1rem;
+      white-space: pre-wrap;
+      color: #a7f3d0;
+    }
+    #buttons {
+      display: flex;
+      gap: 0.5rem;
+    }
+    @media (max-width: 600px) {
+      button {
+        font-size: 0.9rem;
+        padding: 0.3rem 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>MTG9 Python Development Environment 🐍</strong>
+    <div id="buttons">
+      <button onclick="runPython()">Run ▶</button>
+      <button onclick="clearOutput()">Clear</button>
+      <button onclick="exportFile()">Export</button>
+      <button onclick="importFile()">Import</button>
+    </div>
+  </header>
+
+  <div id="editor"></div>
+  <div id="output">Output will appear here...</div>
+
+  <script>
+    let editor = ace.edit("editor");
+    editor.setTheme("ace/theme/monokai");
+    editor.session.setMode("ace/mode/python");
+    editor.setOptions({
+      fontSize: "16px",
+      wrap: true,
+      showPrintMargin: false,
+    });
+
+    const outputDiv = document.getElementById("output");
+    function printOutput(text) {
+      outputDiv.textContent += text + "\n";
+      outputDiv.scrollTop = outputDiv.scrollHeight;
+    }
+    function clearOutput() {
+      outputDiv.textContent = "";
+    }
+
+    let pyodideReady = false;
+    let pyodide;
+
+    async function loadPyodideAndPackages() {
+      printOutput("⏳ Loading Pyodide...");
+      pyodide = await loadPyodide();
+      pyodideReady = true;
+
+      // redirect stdout and stderr
+      await pyodide.runPythonAsync(`
+import sys
+class JSOutput:
+    def write(self, text):
+        if text.strip() != "":
+            from js import printOutput
+            printOutput(str(text))
+    def flush(self): pass
+
+sys.stdout = JSOutput()
+sys.stderr = JSOutput()
+`);
+      printOutput("✅ Pyodide ready! You can run Python code now.\n");
+    }
+
+    async function runPython() {
+      if (!pyodideReady) {
+        printOutput("⚠️ Pyodide not ready yet...");
+        return;
+      }
+      const code = editor.getValue();
+      printOutput("\n=== Running code ===");
+      try {
+        await pyodide.runPythonAsync(code);
+      } catch (err) {
+        printOutput("❌ Error:\n" + err);
+      }
+    }
+
+    async function exportFile() {
+      const data = { code: editor.getValue() };
+      const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "code.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importFile() {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json";
+      input.onchange = e => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const data = JSON.parse(ev.target.result);
+          editor.setValue(data.code || "", -1);
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+
+    loadPyodideAndPackages();
+  </script>
+</body>
+</html>

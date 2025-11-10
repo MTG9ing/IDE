@@ -1,0 +1,15 @@
+{
+  "name": "MTG9 Development Enviornment",
+  "short_name": "MTG9 IDE",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "start_url": "index.html",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1822/1822899.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
